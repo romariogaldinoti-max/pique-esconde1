@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pique-Esconde de Texto - Mega Esconderijos</title>
+    <style>
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            background-color: #121212;
+            color: #00ff00;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .game-container {
+            width: 750px;
+            background-color: #1e1e1e;
+            padding: 20px;
+            border: 2px solid #00ff00;
+            border-radius: 8px;
+            box-shadow: 0 0 15px rgba(0, 255, 0, 0.5);
+        }
+        #cadastroTela {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        #terminal {
+            height: 400px;
+            overflow-y: auto;
+            border-bottom: 1px solid #333;
+            margin-bottom: 15px;
+            padding-right: 5px;
+        }
+        .input-area {
+            display: flex;
+        }
+        input[type="text"], select {
+            width: 100%;
+            background-color: #000;
+            border: 1px solid #00ff00;
+            color: #00ff00;
+            padding: 12px;
+            font-family: inherit;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: #00ff00;
+            color: #000;
+            border: none;
+            padding: 12px 20px;
+            font-family: inherit;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 16px;
+            width: 100%;
+            margin-top: 10px;
+        }
+        button:hover {
+            background-color: #00cc00;
+        }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <div id="cadastroTela">
+        <h2 style="color: #ffff00; text-align: center; margin: 0 0 10px 0;">CADASTRO DO JOGADOR</h2>
+        <div>
+            <p style="margin: 5px 0;">Digite seu nome para entrar na partida:</p>
+            <input type="text" id="nomeJogador" placeholder="Seu nome ou apelido...">
+        </div>
+        <div>
+            <p style="margin: 15px 0 5px 0;">Escolha o modo de jogo:</p>
+            <select id="modoJogo">
+                <option value="bot">Jogar contra BOTS (Computador se esconde)</option>
+                <option value="amigo">Jogar com Amigos (Passa o teclado/celular)</option>
+            </select>
+        </div>
+        <button onclick="realizarCadastro()">ENTRAR NO JOGO</button>
+    </div>
+
+    <div id="jogoTela" class="hidden">
+        <div id="terminal"></div>
+        <div class="input-area">
+            <input type="text" id="playerInput" placeholder="Digite aqui..." autofocus>
+            <button onclick="processarComando()" style="width: auto; margin-top: 0;">Enviar</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const listaBots = ["Carlos", "Ana", "Lucas", "Mariana", "Pedro"];
+    
+    // BANCO DE DADOS EXPANDIDO COM 7 A 8 ESCONDERIJOS POR SALA
+    const cenarios = {
+        "escola": {
+            "diretoria": ["baixo da mesa", "atras da cortina", "dentro do armario", "atras do arquivo de metal", "debaixo do sofa de recepcao", "atras da bandeira oficial", "dentro do frigobar vazio", "atras do quadro do fundador"],
+            "sala de ciencias": ["atras do esqueleto", "debaixo da bancada", "dentro do armario de vidro", "atras da tabela periodica", "dentro da pia do laboratorio", "embaixo da mesa do professor", "atras da maquete do sistema solar", "no lixo de descarte quimico"],
+            "biblioteca": ["atras da estante", "debaixo da mesa de estudos", "no canto dos pufes", "atras do balcao de atendimento", "dentro do carrinho de livros", "atras do painel de avisos", "debaixo do tapete central", "atras da pilastra de leitura"],
+            "refeitorio": ["atras do balcao", "debaixo da mesa longa", "dentro da dispensa", "atras da maquina de suco", "dentro do caldeirao grande", "atras das caixas de leite", "embaixo do balcao termico", "atras da lixeira reciclável"]
+        },
+        "casa": {
+            "quarto": ["debaixo da cama", "dentro do guarda roupa", "atras da porta", "dentro do bau de brinquedos", "atras do criado mudo", "embaixo da mesa do computador", "dentro do cesto de roupa suja", "atras do espelho grande"],
+            "cozinha": ["atras da geladeira", "debaixo da mesa", "dentro do armario", "dentro do forno fogao", "atras do microondas", "embaixo da pia", "dentro do paneleiro", "atras do suporte de pratos"],
+            "sala": ["atras do sofa", "debaixo do tapete", "atras da cortina", "dentro do rack da tv", "atras da poltrona", "no espaco atras da estante", "dentro da caixa de som grande", "atras do vaso de planta"],
+            "quintal": ["atras da casinha do cachorro", "em cima da arvore", "atras das plantas", "dentro da churrasqueira", "debaixo da mesa de ferro", "atras do tanque de lavar", "dentro da casinha de ferramentas", "atras do pneu velho"]
+        },
+        "castelo": {
+            "sala do trono": ["atras do trono", "atras da cortina vermelha", "do lado da armadura", "debaixo do tapete real", "atras do pilar de pedra", "dentro do bau de ouro vazio", "atras do pedestal da coroa", "atras da grande lareira"],
+            "masmorra": ["dentro da cela", "atras do caldeirao", "no canto escuro", "debaixo da mesa de tortura", "atras das correntes na parede", "dentro do caixao de madeira", "atras do monte de palha", "embaixo da rampa de ferro"],
+            "torre": ["atras do bau antigo", "perto da janela", "embaixo da mesa de alquimia", "atras da luneta astronomica", "dentro do armario de pergaminhos", "atras das caixas empilhadas", "no topo da escada espiral", "atras da estátua do mago"],
+            "jardim real": ["dentro do arbusto", "atras da estatua", "atras da fonte", "debaixo do banco de pedra", "no labirinto de plantas", "atras do vaso gigante", "dentro do gazebo de madeira", "atras da cerca viva"]
+        }
+    };
+
+    let jogadorPrincipal = "";
+    let modoSelecionado = ""; 
+    let cenarioAtual = "";
+    let pessoasEscondidas = {}; 
+    let salaSendoInvestigada = null; 
+    
+    let tentativasRestantes = 3; 
+    let placarBuscador = 0;
+    let placarEscondidos = 0;
+    let totalIniciais = 0;
+
+    let configurandoAmigoEtapa = 0; 
+    let amigoNomeTemporario = "";
+    let amigoSalaTemporaria = "";
+
+    const terminal = document.getElementById("terminal");
+    const playerInput = document.getElementById("playerInput");
+
+    function printLog(texto, cor = "#00ff00") {
+        const p = document.createElement("p");
+        p.style.color = cor;
+        p.innerHTML = texto;
+        terminal.appendChild(p);
+        terminal.scrollTop = terminal.scrollHeight;
+    }
+
+    function mostrarGuiaDeLocais() {
+        printLog(`====================================================`, "#00ffff");
+        printLog(`📋 <b>GUIA DE LOCAIS DISPONÍVEIS NO(A) ${cenarioAtual.toUpperCase()}:</b>`, "#ffff00");
+        
+        for (let sala in cenarios[cenarioAtual]) {
+            let moveis = cenarios[cenarioAtual][sala];
+            printLog(`📍 <b>${sala.toUpperCase()}</b> -> Esconderijos: <br><i style="color:#aaa">${moveis.join(" | ")}</i><br>`, "#00ff00");
+        }
+        printLog(`====================================================\n`, "#00ffff");
+    }
+
+    function realizarCadastro() {
+        const nome = document.getElementById("nomeJogador").value.trim();
+        if(!nome) {
+            alert("Por favor, digite um nome válido!");
+            return;
+        }
+        jogadorPrincipal = nome;
+        modoSelecionado = document.getElementById("modoJogo").value;
+
+        document.getElementById("cadastroTela").classList.add("hidden");
+        document.getElementById("jogoTela").classList.remove("hidden");
+
+        const chaves = Object.keys(cenarios);
+        cenarioAtual = chaves[Math.floor(Math.random() * chaves.length)];
+
+        if(modoSelecionado === "bot") {
+            iniciarJogoContraBots();
+        } else {
+            iniciarJogoMultiplayerLocal();
+        }
+    }
+
+    function iniciarJogoContraBots() {
+        printLog(`--- BEM-VINDO(A) ${jogadorPrincipal.toUpperCase()} ---`, "#00ffff");
+        printLog(`<b>Modo:</b> Jogando contra Bots.`);
+        printLog(`<b>Cenário Sorteado:</b> <span style="color: #ff00ff">${cenarioAtual.toUpperCase()}</span>\n`);
+        
+        mostrarGuiaDeLocais();
+
+        let esconderijosDisponiveis = [];
+        for (let sala in cenarios[cenarioAtual]) {
+            cenarios[cenarioAtual][sala].forEach(movel => {
+                esconderijosDisponiveis.push({ sala: sala, movel: movel });
+            });
+        }
+        esconderijosDisponiveis.sort(() => 0.5 - Math.random());
+
+        pessoasEscondidas = {};
+        listaBots.forEach(bot => {
+            if(esconderijosDisponiveis.length > 0) {
+                let local = esconderijosDisponiveis.shift();
+                pessoasEscondidas[local.sala] = { nome: bot, movel: local.movel };
+            }
+        });
+
+        totalIniciais = Object.keys(pessoasEscondidas).length;
+        printLog(`Existem <b>${totalIniciais} bots</b> escondidos. Você é o buscador!`, "#ffff00");
+        printLog(`<b>Regra:</b> O ambiente tem até 8 esconderijos, mas você só tem 3 tentativas! Digite o nome de uma sala.`);
+    }
+
+    function iniciarJogoMultiplayerLocal() {
+        printLog(`--- MODO MULTIPLAYER LOCAL ---`, "#00ffff");
+        printLog(`<b>Cenário:</b> <span style="color: #ff00ff">${cenarioAtual.toUpperCase()}</span>\n`);
+        
+        mostrarGuiaDeLocais();
+        solicitarEsconderijoAmigo();
+    }
+
+    function solicitarEsconderijoAmigo() {
+        printLog(`<b>[VEZ DO AMIGO SE ESCONDER]:</b> Digite o NOME do amigo que vai se esconder agora:`, "#ffff00");
+        configurandoAmigoEtapa = 1;
+    }
+
+    function processarComando() {
+        const comando = playerInput.value.toLowerCase().trim();
+        if (!comando) return;
+
+        if (modoSelecionado === "amigo" && configurandoAmigoEtapa > 0) {
+            printLog(`> [ENTRADA REGISTRADA OMITIDA PARA EVITAR TRAPAÇA]`, "#ffffff");
+        } else {
+            printLog(`> ${playerInput.value}`, "#ffffff");
+        }
+        
+        playerInput.value = "";
+
+        if (modoSelecionado === "amigo" && configurandoAmigoEtapa > 0) {
+            if (configurandoAmigoEtapa === 1) {
+                amigoNomeTemporario = comando;
+                printLog(`<b>${amigoNomeTemporario}</b>, em qual SALA você quer se esconder? (Escolha uma do menu acima)`, "#ffff00");
+                configurandoAmigoEtapa = 2;
+            } 
+            else if (configurandoAmigoEtapa === 2) {
+                if (cenarios[cenarioAtual][comando]) {
+                    amigoSalaTemporaria = comando;
+                    if (pessoasEscondidas[amigoSalaTemporaria]) {
+                        printLog(`Essa sala já está ocupada por outra pessoa! Escolha outra sala ativa.`, "#ff3333");
+                        return;
+                    }
+                    printLog(`<b>${amigoNomeTemporario}</b>, digite o MÓVEL exato dessa sala onde vai se esconder:`, "#ffff00");
+                    configurandoAmigoEtapa = 3;
+                } else {
+                    printLog(`Sala inválida. Olhe as opções no menu azul acima e digite corretamente.`, "#ff3333");
+                }
+            } 
+            else if (configurandoAmigoEtapa === 3) {
+                let moveisDaSala = cenarios[cenarioAtual][amigoSalaTemporaria];
+                let movelEscolhido = moveisDaSala.find(m => comando.includes(m) || m.includes(comando));
+
+                if (movelEscolhido) {
+                    pessoasEscondidas[amigoSalaTemporaria] = { nome: amigoNomeTemporario, movel: movelEscolhido };
+                    printLog(`[SUCESSO] ${amigoNomeTemporario} se escondeu!`, "#00ff00");
+                    
+                    for(let i=0; i<40; i++) printLog(" ");
+                    
+                    printLog(`--- AGORA É A VEZ DE ${jogadorPrincipal.toUpperCase()} PROCURAR! ---`, "#00ffff");
+                    mostrarGuiaDeLocais(); 
+                    printLog(`Tente adivinhar em qual sala tem alguém escondido:`);
+                    configurandoAmigoEtapa = 0; 
+                    totalIniciais = 1;
+                } else {
+                    printLog(`Móvel inválido. Escolha um dos móveis listados para essa sala lá em cima.`, "#ff3333");
+                }
+            }
+            return;
+        }
+
+        if (salaSendoInvestigada) {
+            let dadosAlvo = pessoasEscondidas[salaSendoInvestigada];
+            
+            // Aceita o texto completo ou a palavra principal final
+            if (comando.includes(dadosAlvo.movel) || comando.includes(dadosAlvo.movel.split(" ").pop())) {
+                printLog(`[SISTEMA]: <b>VOCÊ ACHOU!</b> ${dadosAlvo.nome} estava no(a) ${dadosAlvo.movel}!`, "#00ff00");
+                placarBuscador++;
+                delete pessoasEscondidas[salaSendoInvestigada];
+                salaSendoInvestigada = null;
+                verificarFimDeJogo();
+            } else {
+                tentativasRestantes--;
+                if (tentativasRestantes > 0) {
+                    printLog(`[SISTEMA]: Não tem ninguém aí! Restam <b>${tentativasRestantes} chances</b> nesta sala.`, "#ffaa00");
+                } else {
+                    printLog(`[SISTEMA]: <b>TENTATIVAS ESGOTADAS!</b> ${dadosAlvo.nome} correu pro pique e GANHOU o ponto!`, "#ff3333");
+                    printLog(`Esconderijo correto era: *${dadosAlvo.movel}*`, "#ff3333");
+                    placarEscondidos++;
+                    delete pessoasEscondidas[salaSendoInvestigada];
+                    salaSendoInvestigada = null;
+                    verificarFimDeJogo();
+                }
+            }
+            return;
+        }
+
+        let salasCenario = Object.keys(cenarios[cenarioAtual]);
+        let salaDigitada = salasCenario.find(s => comando.includes(s));
+
+        if (salaDigitada) {
+            if (pessoasEscondidas[salaDigitada]) {
+                printLog(`[SISTEMA]: Opa! Tem alguém escondido na área da <b>${salaDigitada}</b>!`, "#ffff00");
+                printLog(`A sala possui muitos esconderijos, mas você só tem <b>3 tentativas</b>. Qual o seu palpite de móvel?`);
+                salaSendoInvestigada = salaDigitada;
+                tentativasRestantes = 3; 
+            } else {
+                printLog(`[SISTEMA]: Você vasculhou a <b>${salaDigitada}</b> cuidadosamente, mas ela está vazia.`, "#ff3333");
+            }
+        } else {
+            printLog(`Local inválido. Digite uma das salas listadas no menu guia acima.`, "#999999");
+        }
+    }
+
+    function verificarFimDeJogo() {
+        if (Object.keys(pessoasEscondidas).length === 0) {
+            printLog(`\n=== FIM DA RODADA ===`, "#ffff00");
+            printLog(`<b>Placar Final:</b>`);
+            printLog(`Você (Buscador): ${placarBuscador} pontos.`);
+            printLog(`Escondidos: ${placarEscondidos} pontos.`);
+            
+            if(placarBuscador > placarEscondidos) {
+                printLog(`<b>VITÓRIA!</b> Você encontrou a maioria!`, "#00ff00");
+            } else if (placarBuscador < placarEscondidos) {
+                printLog(`<b>DERROTA!</b> Os esconderidos venceram você!`, "#ff3333");
+            } else {
+                printLog(`<b>EMPATE!</b> Jogo equilibrado.`, "#ffff00");
+            }
+            printLog(`\nAnote seu placar e atualize a página (F5) para a próxima partida.`);
+        } else {
+            printLog(`\nContinue procurando! Digite a próxima sala...`, "#00ffff");
+        }
+    }
+
+    playerInput.addEventListener("keypress", function(event) {
+        if (event.key === "Enter") processarComando();
+    });
+</script>
+
+</body>
+</html>
